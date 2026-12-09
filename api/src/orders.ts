@@ -309,7 +309,7 @@ async function evaluateOrder(db: Db, user: User, request: OrderRequest, lock: bo
       throw new AppError('COUPON_MIN_AMOUNT', { valor: formatBrl(coupon.min_amount) });
     }
     if (fullAmount === 0) throw new AppError('COUPON_NOT_APPLICABLE');
-    discount = percentOf(subtotal, coupon.percent);
+    discount = percentOf(fullAmount, coupon.percent);
   }
 
   const stock = new Map((await loadSectorStock(db, [event.id], at)).map((sector) => [sector.id, sector]));
@@ -333,7 +333,9 @@ async function evaluateOrder(db: Db, user: User, request: OrderRequest, lock: bo
     }
   }
 
-  const serviceFee = serviceFeeFor(subtotal);
+  const serviceFee = discount > 0
+    ? percentOf(subtotal - discount, SERVICE_FEE_PERCENT)
+    : serviceFeeFor(subtotal);
   return {
     at,
     event,
@@ -741,7 +743,7 @@ function refundDecision(order: OrderRow, event: EventRow, tickets: TicketRow[], 
   if (daysSincePayment <= 7) {
     return { allowed: true, refundAmount: ticketsAmount, reason: null };
   }
-  const percent = daysBefore > 7 ? 80 : 50;
+  const percent = daysBefore >= 7 ? 80 : 50;
   return { allowed: true, refundAmount: percentOf(ticketsAmount, percent), reason: null };
 }
 
